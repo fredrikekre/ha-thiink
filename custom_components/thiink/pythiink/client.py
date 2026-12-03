@@ -17,6 +17,7 @@ class ThiinkClient:
         raw = await self._get("/data?state=ems")
         d = raw["data"]
         gd = d["grid_details"]
+        bd = d.get("battery_details") or {}
         return EmsData(
             grid_power=d["grid"],
             pv_power=d["pv"],
@@ -31,8 +32,8 @@ class ThiinkClient:
                 energy_export=gd["energy"]["out"],
             ),
             battery=BatteryDetails(
-                capacity=d["battery_details"]["capacity"],
-                voltage=d["battery_details"]["voltage"],
+                capacity=bd.get("capacity"),
+                voltage=bd.get("voltage"),
             ),
             inverter_temperature=d["temp"]["inverter"],
             battery_temperature=d["temp"]["battery"],
@@ -41,13 +42,19 @@ class ThiinkClient:
     async def get_status(self) -> StatusData:
         """Fetch /data — device status."""
         raw = await self._get("/data")
+        d = raw.get("data") or raw
+
+        internal = d.get("internal") or {}
+        info = d.get("info") or {}
+        eth = d.get("eth") or {}
+
         return StatusData(
-            cabinet_temperature=raw["internal"]["temperature"],
-            cabinet_humidity=raw["internal"]["humidity"],
-            fw_version=raw["info"]["fw_version"],
-            hw_version=raw["info"]["hw_version"],
-            device_id=raw["info"]["device_id"],
-            eth_status=raw["eth"]["status"],
+            cabinet_temperature=internal.get("temperature"),
+            cabinet_humidity=internal.get("humidity"),
+            fw_version=info.get("fw_version"),
+            hw_version=info.get("hw_version"),
+            device_id=info.get("device_id"),
+            eth_status=eth.get("status"),
         )
 
     async def get_schedule(self) -> list[ScheduleEntry]:

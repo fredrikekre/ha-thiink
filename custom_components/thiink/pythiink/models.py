@@ -20,8 +20,8 @@ class GridDetails:
 
 @dataclass
 class BatteryDetails:
-    capacity: float  # kWh
-    voltage: float   # V
+    capacity: float | None  # kWh
+    voltage: float | None   # V
 
 
 @dataclass
@@ -41,14 +41,12 @@ class EmsData:
 
 @dataclass
 class StatusData:
-    """Data from GET /data."""
-
-    cabinet_temperature: float  # °C
-    cabinet_humidity: float     # %
-    fw_version: str
-    hw_version: str
-    device_id: str
-    eth_status: str             # "connected" / "disconnected"
+    cabinet_temperature: float | None
+    cabinet_humidity: float | None
+    fw_version: str | None
+    hw_version: str | None
+    device_id: str | None
+    eth_status: str | None
 
 
 @dataclass

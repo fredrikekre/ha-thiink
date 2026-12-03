@@ -357,7 +357,9 @@ async def async_setup_entry(
         data = status_coord.data
         if not data:
             return
-        device_entry = device_registry.async_get_device(identifiers={(DOMAIN, entry.entry_id)})
+        device_entry = device_registry.async_get_device_by_identifier(
+            (DOMAIN, entry.entry_id), entry.entry_id
+        )
         if device_entry:
             device_registry.async_update_device(
                 device_entry.id,

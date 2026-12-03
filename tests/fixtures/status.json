@@ -1,0 +1,38 @@
+{
+  "info": {
+    "hw_version": "1.5",
+    "fw_version": "1.130",
+    "note": "",
+    "device_id": "02:7f:21:ee:23:2d",
+    "name": ""
+  },
+  "digital": {
+    "in": 35,
+    "out": 0
+  },
+  "internal": {
+    "temperature": 22.7,
+    "humidity": 21.8
+  },
+  "extTemp": {
+    "in": -127,
+    "out": 0
+  },
+  "time": "2025-01-15T13:07:30",
+  "pwm": 0,
+  "wifi": {
+    "status": "softap",
+    "ssid": "",
+    "rssi": 0,
+    "ip": "0.0.0.0"
+  },
+  "eth": {
+    "status": "connected",
+    "ip": "192.0.2.10"
+  },
+  "message": {
+    "code": 0,
+    "title": "",
+    "text": ""
+  }
+}

@@ -66,5 +66,5 @@ class ScheduleEntry:
     min_soc: int        # %
     max_soc: int        # %
     hysteresis: int     # W
-    start_at: datetime.datetime # UTC
+    start_at: datetime  # UTC
     active: bool        # True if this entry is currently active

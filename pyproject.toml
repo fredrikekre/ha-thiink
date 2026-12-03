@@ -1,0 +1,4 @@
+[tool.pytest.ini_options]
+# Import the pythiink library directly, without the Home Assistant integration package.
+pythonpath = ["custom_components/thiink"]
+testpaths = ["tests"]

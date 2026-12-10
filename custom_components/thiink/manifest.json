@@ -1,10 +1,12 @@
 {
   "domain": "thiink",
   "name": "Thiink",
-  "version": "0.1.0",
+  "codeowners": ["@fredrikekre"],
   "config_flow": true,
-  "documentation": "",
-  "requirements": [],
+  "documentation": "https://github.com/fredrikekre/ha-thiink",
+  "integration_type": "device",
   "iot_class": "local_polling",
-  "codeowners": []
+  "issue_tracker": "https://github.com/fredrikekre/ha-thiink/issues",
+  "requirements": [],
+  "version": "1.0.0"
 }

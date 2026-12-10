@@ -4,9 +4,9 @@ from datetime import datetime
 
 @dataclass
 class PhaseValues:
-    l1: float
-    l2: float
-    l3: float
+    l1: float | None
+    l2: float | None
+    l3: float | None
 
 
 @dataclass
@@ -20,8 +20,8 @@ class GridDetails:
 
 @dataclass
 class BatteryDetails:
-    capacity: float | None  # kWh
-    voltage: float | None   # V
+    capacity: float | None  # kWh, None if not reported
+    voltage: float | None   # V, None if not reported
 
 
 @dataclass
@@ -36,17 +36,19 @@ class EmsData:
     grid: GridDetails
     battery: BatteryDetails
     inverter_temperature: float  # °C
-    battery_temperature: float   # °C
+    battery_temperature: float | None  # °C, None if not reported
 
 
 @dataclass
 class StatusData:
-    cabinet_temperature: float | None
-    cabinet_humidity: float | None
-    fw_version: str | None
-    hw_version: str | None
-    device_id: str | None
-    eth_status: str | None
+    """Data from GET /data."""
+
+    cabinet_temperature: float  # °C
+    cabinet_humidity: float     # %
+    fw_version: str
+    hw_version: str
+    device_id: str
+    eth_status: str             # "connected" / "disconnected"
 
 
 @dataclass

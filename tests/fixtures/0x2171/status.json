@@ -3,7 +3,7 @@
     "hw_version": "1.5",
     "fw_version": "1.130",
     "note": "",
-    "device_id": "02:7f:21:ee:23:2d",
+    "device_id": "02:4c:2e:5d:3a:07",
     "name": ""
   },
   "digital": {
@@ -11,8 +11,8 @@
     "out": 0
   },
   "internal": {
-    "temperature": 22.7,
-    "humidity": 21.8
+    "temperature": 22.5,
+    "humidity": 55.2
   },
   "extTemp": {
     "in": -127,

@@ -8,7 +8,7 @@ from pathlib import Path
 import aiohttp
 import pytest
 
-from pythiink import ThiinkClient, ThiinkConnectionError
+from pythiink import PhaseValues, ThiinkClient, ThiinkConnectionError
 
 FIXTURES = Path(__file__).parent / "fixtures"
 ROUTES = {
@@ -19,8 +19,13 @@ ROUTES = {
 BASE = "https://thiink.example"
 
 
-def load(name: str):
-    return json.loads((FIXTURES / name).read_text())
+# One fixture set per inverter (inverter_details.device_code); EMS fields differ.
+INVERTERS = sorted(p.name for p in FIXTURES.iterdir() if p.is_dir())
+DEFAULT = "0x0E0F"
+
+
+def load(name: str, inverter: str = DEFAULT):
+    return json.loads((FIXTURES / inverter / name).read_text())
 
 
 class FakeResponse:
@@ -43,24 +48,26 @@ class FakeResponse:
 class FakeSession:
     """Stands in for aiohttp.ClientSession, serving fixtures by path."""
 
-    def __init__(self, errors=()):
+    def __init__(self, errors=(), inverter=DEFAULT):
         self.calls = []
         self._errors = list(errors)
+        self._inverter = inverter
 
     def get(self, url, timeout=None):
         self.calls.append(url)
         if self._errors:
             raise self._errors.pop(0)
-        return FakeResponse(load(ROUTES[url.removeprefix(BASE)]))
+        return FakeResponse(load(ROUTES[url.removeprefix(BASE)], self._inverter))
 
 
 def run(coro):
     return asyncio.run(coro)
 
 
-def test_get_ems():
-    raw = load("ems.json")["data"]
-    ems = run(ThiinkClient(BASE, FakeSession()).get_ems())
+@pytest.mark.parametrize("inverter", INVERTERS)
+def test_get_ems(inverter):
+    raw = load("ems.json", inverter)["data"]
+    ems = run(ThiinkClient(BASE, FakeSession(inverter=inverter)).get_ems())
 
     assert ems.grid_power == raw["grid"]
     assert ems.pv_power == raw["pv"]
@@ -70,18 +77,57 @@ def test_get_ems():
     gd = raw["grid_details"]
     assert ems.grid.voltage.l1 == gd["voltage"]["l1"]
     assert ems.grid.power.l3 == gd["power"]["l3"]
-    assert ems.grid.current.l2 == gd["current"]["l2"]
     assert ems.grid.energy_import == gd["energy"]["in"]
     assert ems.grid.energy_export == gd["energy"]["out"]
+    assert ems.inverter_temperature == raw["temp"]["inverter"]
+
+
+def test_get_ems_grid_current():
+    raw = load("ems.json", "0x2171")["data"]["grid_details"]["current"]
+    ems = run(ThiinkClient(BASE, FakeSession(inverter="0x2171")).get_ems())
+    assert (ems.grid.current.l1, ems.grid.current.l2, ems.grid.current.l3) == (
+        raw["l1"], raw["l2"], raw["l3"]
+    )
+
+
+def test_get_ems_grid_current_all_zero_is_missing():
+    """Inverter 0x0E0F sends 0.0 A on every phase; that means not measured."""
+    ems = run(ThiinkClient(BASE, FakeSession(inverter="0x0E0F")).get_ems())
+    assert ems.grid.current == PhaseValues(None, None, None)
+    assert any(v != 0 for v in vars(ems.grid.power).values())
+
+
+def test_get_ems_battery_details():
+    ems = run(ThiinkClient(BASE, FakeSession()).get_ems())
+    raw = load("ems.json")["data"]
     assert ems.battery.capacity == raw["battery_details"]["capacity"]
     assert ems.battery.voltage == raw["battery_details"]["voltage"]
-    assert ems.inverter_temperature == raw["temp"]["inverter"]
     assert ems.battery_temperature == raw["temp"]["battery"]
 
 
-def test_get_status():
-    raw = load("status.json")
-    status = run(ThiinkClient(BASE, FakeSession()).get_status())
+def test_get_ems_without_battery_details():
+    """Inverter 0x2171 sends empty battery_details and a 0.0 battery temperature."""
+    ems = run(ThiinkClient(BASE, FakeSession(inverter="0x2171")).get_ems())
+    assert ems.battery.capacity is None
+    assert ems.battery.voltage is None
+    assert ems.battery_temperature is None
+    assert ems.soc is not None and ems.battery_power is not None
+
+
+def test_get_ems_keeps_real_zero_battery_temperature():
+    """0.0 is only treated as missing when battery_details is empty too."""
+    payload = load("ems.json")
+    payload["data"]["temp"]["battery"] = 0.0
+    session = FakeSession()
+    session.get = lambda url, timeout=None: FakeResponse(payload)
+    ems = run(ThiinkClient(BASE, session).get_ems())
+    assert ems.battery_temperature == 0.0
+
+
+@pytest.mark.parametrize("inverter", INVERTERS)
+def test_get_status(inverter):
+    raw = load("status.json", inverter)
+    status = run(ThiinkClient(BASE, FakeSession(inverter=inverter)).get_status())
 
     assert status.fw_version == raw["info"]["fw_version"]
     assert status.hw_version == raw["info"]["hw_version"]
@@ -91,9 +137,10 @@ def test_get_status():
     assert status.eth_status == "connected"
 
 
-def test_get_schedule():
-    raw = load("schedule.json")
-    entries = run(ThiinkClient(BASE, FakeSession()).get_schedule())
+@pytest.mark.parametrize("inverter", INVERTERS)
+def test_get_schedule(inverter):
+    raw = load("schedule.json", inverter)
+    entries = run(ThiinkClient(BASE, FakeSession(inverter=inverter)).get_schedule())
 
     assert len(entries) == len(raw)
     starts = [e.start_at for e in entries]
@@ -101,7 +148,7 @@ def test_get_schedule():
     assert all(s.tzinfo == timezone.utc for s in starts)
     assert entries[0].start_at == datetime(2025, 1, 15, 12, 0, tzinfo=timezone.utc)
     assert [e.active for e in entries].count(True) == 1
-    assert {e.mode for e in entries} == {"balancing", "forced"}
+    assert {e.mode for e in entries} <= {"balancing", "forced"}
 
 
 def test_get_schedule_ignores_non_ems_entries():

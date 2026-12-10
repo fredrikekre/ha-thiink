@@ -4,9 +4,9 @@ from datetime import datetime
 
 @dataclass
 class PhaseValues:
-    l1: float
-    l2: float
-    l3: float
+    l1: float | None
+    l2: float | None
+    l3: float | None
 
 
 @dataclass
@@ -20,8 +20,8 @@ class GridDetails:
 
 @dataclass
 class BatteryDetails:
-    capacity: float  # kWh
-    voltage: float   # V
+    capacity: float | None  # kWh, None if not reported
+    voltage: float | None   # V, None if not reported
 
 
 @dataclass
@@ -36,7 +36,7 @@ class EmsData:
     grid: GridDetails
     battery: BatteryDetails
     inverter_temperature: float  # °C
-    battery_temperature: float   # °C
+    battery_temperature: float | None  # °C, None if not reported
 
 
 @dataclass

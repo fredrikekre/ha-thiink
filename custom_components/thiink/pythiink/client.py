@@ -17,6 +17,18 @@ class ThiinkClient:
         raw = await self._get("/data?state=ems")
         d = raw["data"]
         gd = d["grid_details"]
+        # Some inverters (e.g. device_code 0x2171) send "battery_details": {} and
+        # report the battery temperature as 0.0 even though a battery is present.
+        bd = d.get("battery_details") or {}
+        battery_temperature = d["temp"]["battery"]
+        if not bd and battery_temperature == 0:
+            battery_temperature = None
+        # Some inverters (e.g. device_code 0x0E0F) don't measure grid current and
+        # send 0.0 on every phase. A real reading of exactly 0 A on all three phases
+        # at once is practically impossible, so treat that as not reported.
+        current = gd["current"]
+        if not any(current.values()):
+            current = {phase: None for phase in current}
         return EmsData(
             grid_power=d["grid"],
             pv_power=d["pv"],
@@ -26,16 +38,16 @@ class ThiinkClient:
             grid=GridDetails(
                 voltage=PhaseValues(**gd["voltage"]),
                 power=PhaseValues(**gd["power"]),
-                current=PhaseValues(**gd["current"]),
+                current=PhaseValues(**current),
                 energy_import=gd["energy"]["in"],
                 energy_export=gd["energy"]["out"],
             ),
             battery=BatteryDetails(
-                capacity=d["battery_details"]["capacity"],
-                voltage=d["battery_details"]["voltage"],
+                capacity=bd.get("capacity"),
+                voltage=bd.get("voltage"),
             ),
             inverter_temperature=d["temp"]["inverter"],
-            battery_temperature=d["temp"]["battery"],
+            battery_temperature=battery_temperature,
         )
 
     async def get_status(self) -> StatusData:

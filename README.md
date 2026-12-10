@@ -63,7 +63,7 @@ Unofficial Home Assistant integration for the [Thiink](https://thiink.io) Contro
 
 ## Requirements
 
-- Home Assistant 2024.1 or later
+- Home Assistant 2026.9 or later
 - Thiink Control Unit on your local network (reachable by HTTP)
 - No cloud account or internet access required for the integration
 

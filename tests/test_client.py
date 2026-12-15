@@ -8,7 +8,7 @@ from pathlib import Path
 import aiohttp
 import pytest
 
-from pythiink import PhaseValues, ThiinkClient, ThiinkConnectionError
+from pythiink import PhaseValues, ThiinkClient, ThiinkConnectionError, ThiinkInvalidDataError
 
 FIXTURES = Path(__file__).parent / "fixtures"
 ROUTES = {
@@ -80,6 +80,56 @@ def test_get_ems(inverter):
     assert ems.grid.energy_import == gd["energy"]["in"]
     assert ems.grid.energy_export == gd["energy"]["out"]
     assert ems.inverter_temperature == raw["temp"]["inverter"]
+
+
+INT32_MAX = 2**31 - 1
+
+
+def ems_with(mutate):
+    """A session serving the 0x0E0F EMS fixture after applying mutate to its data."""
+    payload = load("ems.json")
+    mutate(payload["data"])
+    session = FakeSession()
+    session.get = lambda url, timeout=None: FakeResponse(payload)
+    return session
+
+
+def invalid_sample(d):
+    """The bad sample seen on 2026-12-10: placeholders everywhere but the energy counters."""
+    d.update(grid=INT32_MAX, load=INT32_MAX, pv=0, battery=0, soc=0)
+    gd = d["grid_details"]
+    for key in ("voltage", "power", "current"):
+        gd[key] = {p: 0 for p in gd[key]}
+    d["battery_details"]["voltage"] = 0
+    d["temp"] = {"inverter": 0.0, "battery": 0.0}
+
+
+def test_get_ems_rejects_invalid_sample():
+    with pytest.raises(ThiinkInvalidDataError):
+        run(ThiinkClient(BASE, ems_with(invalid_sample)).get_ems())
+
+
+@pytest.mark.parametrize("field", ["grid", "load"])
+@pytest.mark.parametrize("value", [INT32_MAX, -INT32_MAX, 1_000_001])
+def test_get_ems_rejects_implausible_power(field, value):
+    with pytest.raises(ThiinkInvalidDataError):
+        run(ThiinkClient(BASE, ems_with(lambda d: d.update({field: value}))).get_ems())
+
+
+def test_get_ems_rejects_all_zero_voltage():
+    def zero_voltage(d):
+        d["grid_details"]["voltage"] = {"l1": 0.0, "l2": 0.0, "l3": 0.0}
+
+    with pytest.raises(ThiinkInvalidDataError):
+        run(ThiinkClient(BASE, ems_with(zero_voltage)).get_ems())
+
+
+def test_get_ems_accepts_one_zero_voltage_phase():
+    def one_phase_down(d):
+        d["grid_details"]["voltage"]["l2"] = 0.0
+
+    ems = run(ThiinkClient(BASE, ems_with(one_phase_down)).get_ems())
+    assert ems.grid.voltage.l2 == 0.0
 
 
 def test_get_ems_grid_current():

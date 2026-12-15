@@ -1,8 +1,12 @@
 import aiohttp
 from datetime import datetime
 
-from .exceptions import ThiinkConnectionError
+from .exceptions import ThiinkConnectionError, ThiinkInvalidDataError
 from .models import BatteryDetails, EmsData, GridDetails, PhaseValues, ScheduleEntry, StatusData
+
+# The device sends INT32_MAX (2147483647) for grid and load power when it has
+# no value. Anything above 1 MW is far beyond a home's main fuse (~40 kW).
+MAX_PLAUSIBLE_POWER = 1_000_000  # W
 
 
 class ThiinkClient:
@@ -17,6 +21,17 @@ class ThiinkClient:
         raw = await self._get("/data?state=ems")
         d = raw["data"]
         gd = d["grid_details"]
+        # Occasionally a single sample comes back with placeholders in almost every
+        # field (INT32_MAX power, zero voltages); reject it as a whole.
+        if (
+            abs(d["grid"]) > MAX_PLAUSIBLE_POWER
+            or abs(d["load"]) > MAX_PLAUSIBLE_POWER
+            or not any(gd["voltage"].values())
+        ):
+            raise ThiinkInvalidDataError(
+                f"Invalid EMS sample: grid={d['grid']} load={d['load']} "
+                f"voltage={gd['voltage']}"
+            )
         # Some inverters (e.g. device_code 0x2171) send "battery_details": {} and
         # report the battery temperature as 0.0 even though a battery is present.
         bd = d.get("battery_details") or {}

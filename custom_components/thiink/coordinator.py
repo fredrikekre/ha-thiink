@@ -1,7 +1,14 @@
 import logging
 from datetime import datetime, timedelta, timezone
 
-from .pythiink import ThiinkClient, ThiinkConnectionError, EmsData, ScheduleEntry, StatusData
+from .pythiink import (
+    EmsData,
+    ScheduleEntry,
+    StatusData,
+    ThiinkClient,
+    ThiinkConnectionError,
+    ThiinkInvalidDataError,
+)
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -21,6 +28,10 @@ class ThiinkEmsCoordinator(DataUpdateCoordinator[EmsData]):
             return await self._client.get_ems()
         except ThiinkConnectionError as err:
             _LOGGER.warning("EMS update failed: %s", err)
+            raise UpdateFailed(err) from err
+        except ThiinkInvalidDataError as err:
+            # Transient: the next poll is normally fine again.
+            _LOGGER.debug("Discarding EMS sample: %s", err)
             raise UpdateFailed(err) from err
 
 class ThiinkScheduleCoordinator(DataUpdateCoordinator[ScheduleEntry]):
